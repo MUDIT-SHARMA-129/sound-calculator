@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Neo-Brutalist Scientific, GST & Graph Calculator</title>
+  <style>
+    :root {
+      --bg: #f4f1ea;
+      --surface: #ffffff;
+      --text: #111111;
+      --border: #111111;
+      --shadow: 5px 5px 0px #111111;
+      --shadow-sm: 3px 3px 0px #111111;
+      --accent-yellow: #ffde59;
+      --accent-pink: #ff66c4;
+      --accent-cyan: #5ce1e6;
+      --accent-green: #7ed957;
+      --accent-orange: #ff914d;
+      --btn-bg: #ffffff;
+      --screen-bg: #e8f5e9;
+    }
+
+    body.dark {
+      --bg: #141416;
+      --surface: #1f1f23;
+      --text: #f5f5f5;
+      --border: #f5f5f5;
+      --shadow: 5px 5px 0px #5ce1e6;
+      --shadow-sm: 3px 3px 0px #ff66c4;
+      --btn-bg: #2a2a30;
+      --screen-bg: #121814;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Courier New', Courier, monospace;
+      font-weight: 700;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+      transition: background 0.2s, color 0.2s;
+    }
+
+    .app-container {
+      width: 100%;
+      max-width: 520px;
+      background: var(--surface);
+      border: 3px solid var(--border);
+      box-shadow: var(--shadow);
+      padding: 18px;
+    }
+
+    /* Header & Top Controls */
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 3px solid var(--border);
+    }
+
+    .title {
+      font-size: 1.2rem;
+      text-transform: uppercase;
+      letter-spacing: -0.5px;
+    }
+
+    .top-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .neo-btn-sm {
+      background: var(--accent-yellow);
+      color: #111;
+      border: 2px solid var(--border);
+      box-shadow: var(--shadow-sm);
+      padding: 5px 10px;
+      font-size: 0.78rem;
+      cursor: pointer;
+    }
+
+    .neo-btn-sm:active {
+      transform: translate(2px, 2px);
+      box-shadow: 1px 1px 0px var(--border);
+    }
+
+    /* Navigation Tabs */
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .tab-btn {
+      padding: 10px;
+      background: var(--btn-bg);
+      color: var(--text);
+      border: 3px solid var(--border);
+      box-shadow: var(--shadow-sm);
+      cursor: pointer;
+      font-size: 0.95rem;
+      text-transform: uppercase;
+    }
+
+    .tab-btn.active {
+      background: var(--accent-cyan);
+      color: #111;
+      transform: translate(2px, 2px);
+      box-shadow: 1px 1px 0px var(--border);
+    }
+
+    .panel {
+      display: none;
+    }
+
+    .panel.active {
+      display: block;
+    }
+
+    /* Display Screen */
+    .display-box {
+      background: var(--screen-bg);
+      border: 3px solid var(--border);
+      padding: 12px;
+      margin-bottom: 14px;
+      text-align: right;
+      min-height: 92px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      word-break: break-all;
+    }
+
+    .display-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.75rem;
+      opacity: 0.8;
+    }
+
+    .expression-line {
+      font-size: 0.95rem;
+      min-height: 20px;
+      opacity: 0.75;
+    }
+
+    .result-line {
+      font-size: 1.9rem;
+      font-weight: 900;
+    }
+
+    /* Scientific Keypad */
+    .keypad {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+    }
+
+    .key {
+      background: var(--btn-bg);
+      color: var(--text);
+      border: 2.5px solid var(--border);
+      box-shadow: var(--shadow-sm);
+      padding: 12px 4px;
+      font-size: 0.95rem;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .key:active {
+      transform: translate(2px, 2px);
+      box-shadow: 0px 0px 0px var(--border);
+    }
+
+    .key-sci {
+      background: var(--accent-yellow);
+      color: #111;
+      font-size: 0.82rem;
+    }
+
+    .key-op {
+      background: var(--accent-orange);
+      color: #111;
+    }
+
+    .key-danger {
+      background: var(--accent-pink);
+      color: #111;
+    }
+
+    .key-eq {
+      background: var(--accent-green);
+      color: #111;
+      grid-column: span 2;
+    }
+
+    /* GST Calculator Panel */
+    .gst-group {
+      margin-bottom: 12px;
+    }
+
+    .gst-label {
+      display: block;
+      font-size: 0.85rem;
+      margin-bottom: 5px;
+      text-transform: uppercase;
+    }
+
+    .neo-input {
+      width: 100%;
+      padding: 10px;
+      font-size: 1.2rem;
+      background: var(--btn-bg);
+      color: var(--text);
+      border: 3px solid var(--border);
+      outline: none;
+    }
+
+    .slab-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .slab-btn {
+      padding: 8px 4px;
+      background: var(--btn-bg);
+      color: var(--text);
+      border: 2.5px solid var(--border);
+      box-shadow: var(--shadow-sm);
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+
+    .slab-btn.active {
+      background: var(--accent-yellow);
+      color: #111;
+    }
+
+    .toggle-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .gst-receipt {
+      border: 3px solid var(--border);
+      background: var(--screen-bg);
+      padding: 12px;
+      margin-top: 12px;
+    }
+
+    .receipt-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 5px 0;
+      border-bottom: 1.5px dashed var(--border);
+      font-size: 0.9rem;
+    }
+
+    .receipt-row:last-child {
+      border-bottom: none;
+      font-size: 1.15rem;
+      padding-top: 8px;
+    }
+
+    /* Graph Panel */
+    .graph-controls {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    canvas {
+      width: 100%;
+      height: 280px;
+      background: #ffffff;
+      border: 3px solid var(--border);
+      display: block;
+    }
+
+    .graph-zoom {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 8px;
+      gap: 8px;
+    }
+
+    /* Sound Footer */
+    .sound-bar {
+      margin-top: 16px;
+      padding-top: 12px;
+      border-top: 3px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 0.78rem;
+    }
+
+    input[type="file"] {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="app-container">
+    <!-- Header -->
+    <div class="header">
+      <div class="title">NEO-CALC PRO</div>
+      <div class="top-actions">
+        <button class="neo-btn-sm" id="angle-btn" onclick="toggleAngleMode()">RAD</button>
+        <button class="neo-btn-sm" onclick="toggleTheme()">THEME</button>
+      </div>
+    </div>
+
+    <!-- Mode Tabs -->
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('sci', this)">Scientific</button>
+      <button class="tab-btn" onclick="switchTab('gst', this)">GST Tax</button>
+      <button class="tab-btn" onclick="switchTab('graph', this)">Graph</button>
+    </div>
+
+    <!-- 1. SCIENTIFIC PANEL -->
+    <div id="panel-sci" class="panel active">
+      <div class="display-box">
+        <div class="display-meta">
+          <span id="mode-indicator">MODE: RAD</span>
+          <span id="ans-indicator">ANS: 0</span>
+        </div>
+        <div class="expression-line" id="sci-expr"></div>
+        <div class="result-line" id="sci-res">0</div>
+      </div>
+
+      <div class="keypad">
+        <button class="key key-sci" onclick="insertToken('sin(')">sin</button>
+        <button class="key key-sci" onclick="insertToken('cos(')">cos</button>
+        <button class="key key-sci" onclick="insertToken('tan(')">tan</button>
+        <button class="key key-danger" onclick="clearSci()">AC</button>
+        <button class="key key-danger" onclick="backspaceSci()">DEL</button>
+
+        <button class="key key-sci" onclick="insertToken('log(')">log</button>
+        <button class="key key-sci" onclick="insertToken('ln(')">ln</button>
+        <button class="key key-sci" onclick="insertToken('sqrt(')">√</button>
+        <button class="key key-sci" onclick="insertToken('(')">(</button>
+        <button class="key key-sci" onclick="insertToken(')')">)</button>
+
+        <button class="key key-sci" onclick="insertToken('^')">xʸ</button>
+        <button class="key" onclick="insertToken('7')">7</button>
+        <button class="key" onclick="insertToken('8')">8</button>
+        <button class="key" onclick="insertToken('9')">9</button>
+        <button class="key key-op" onclick="insertToken('/')">÷</button>
+
+        <button class="key key-sci" onclick="insertToken('!')">n!</button>
+        <button class="key" onclick="insertToken('4')">4</button>
+        <button class="key" onclick="insertToken('5')">5</button>
+        <button class="key" onclick="insertToken('6')">6</button>
+        <button class="key key-op" onclick="insertToken('*')">×</button>
+
+        <button class="key key-sci" onclick="insertToken('pi')">π</button>
+        <button class="key" onclick="insertToken('1')">1</button>
+        <button class="key" onclick="insertToken('2')">2</button>
+        <button class="key" onclick="insertToken('3')">3</button>
+        <button class="key key-op" onclick="insertToken('-')">−</button>
+
+        <button class="key key-sci" onclick="insertToken('e')">e</button>
+        <button class="key" onclick="insertToken('0')">0</button>
+        <button class="key" onclick="insertToken('.')">.</button>
+        <button class="key key-eq" onclick="evaluateSci()">=</button>
+        <!-- + placed cleanly in 5-col grid -->
+      </div>
+      <div style="margin-top: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+        <button class="key key-sci" onclick="insertToken('ANS')">ANS</button>
+        <button class="key key-op" onclick="insertToken('+')">+ (ADD)</button>
+      </div>
+    </div>
+
+    <!-- 2. GST TAX PANEL -->
+    <div id="panel-gst" class="panel">
+      <div class="gst-group">
+        <label class="gst-label">Amount (₹)</label>
+        <input type="number" id="gst-amount" class="neo-input" value="1000" oninput="calculateGST()" />
+      </div>
+
+      <div class="gst-group">
+        <label class="gst-label">GST Slab (2026 Rates & Custom)</label>
+        <div class="slab-grid">
+          <button class="slab-btn" onclick="selectSlab(0, this)">0%</button>
+          <button class="slab-btn" onclick="selectSlab(0.25, this)">0.25%</button>
+          <button class="slab-btn" onclick="selectSlab(1.5, this)">1.5%</button>
+          <button class="slab-btn" onclick="selectSlab(3, this)">3%</button>
+          <button class="slab-btn" onclick="selectSlab(5, this)">5%</button>
+          <button class="slab-btn active" onclick="selectSlab(18, this)">18%</button>
+          <button class="slab-btn" onclick="selectSlab(40, this)">40%</button>
+          <input type="number" id="custom-slab" placeholder="Custom%" class="neo-input" style="font-size:0.8rem; padding:4px;" oninput="setCustomSlab(this.value)" />
+        </div>
+      </div>
+
+      <div class="toggle-row">
+        <button class="slab-btn active" id="btn-excl" onclick="setTaxMode('excl')">Exclusive (+GST)</button>
+        <button class="slab-btn" id="btn-incl" onclick="setTaxMode('incl')">Inclusive (-GST)</button>
+      </div>
+
+      <div class="toggle-row">
+        <button class="slab-btn active" id="btn-intra" onclick="setSupplyType('intra')">Intra-State (CGST+SGST)</button>
+        <button class="slab-btn" id="btn-inter" onclick="setSupplyType('inter')">Inter-State (IGST)</button>
+      </div>
+
+      <div class="gst-receipt">
+        <div class="receipt-row"><span>Net Base Amount:</span><span id="out-base">₹1,000.00</span></div>
+        <div class="receipt-row" id="row-cgst"><span>CGST (9%):</span><span id="out-cgst">₹90.00</span></div>
+        <div class="receipt-row" id="row-sgst"><span>SGST (9%):</span><span id="out-sgst">₹90.00</span></div>
+        <div class="receipt-row" id="row-igst" style="display:none;"><span>IGST (18%):</span><span id="out-igst">₹180.00</span></div>
+        <div class="receipt-row"><span>Total Tax:</span><span id="out-tax">₹180.00</span></div>
+        <div class="receipt-row"><span>Final Total:</span><span id="out-total">₹1,180.00</span></div>
+      </div>
+    </div>
+
+    <!-- 3. GRAPHING PANEL -->
+    <div id="panel-graph" class="panel">
+      <div class="graph-controls">
+        <input type="text" id="graph-fn" class="neo-input" value="sin(x) * 3" placeholder="e.g. x^2 - 4 or sin(x)" />
+        <button class="key key-eq" style="padding: 0 16px;" onclick="plotGraph()">PLOT</button>
+      </div>
+      <canvas id="graph-canvas" width="460" height="280"></canvas>
+      <div class="graph-zoom">
+        <button class="neo-btn-sm" onclick="zoomGraph(0.8)">ZOOM IN (+)</button>
+        <button class="neo-btn-sm" onclick="zoomGraph(1.25)">ZOOM OUT (-)</button>
+        <button class="neo-btn-sm" onclick="resetGraph()">RESET VIEW</button>
+      </div>
+    </div>
+
+    <!-- SOUND ENGINE BAR -->
+    <div class="sound-bar">
+      <span id="sound-status">🔊 "Faaah!" Synth Ready</span>
+      <div>
+        <button class="neo-btn-sm" onclick="playFaaahSound()">TEST SOUND</button>
+        <label for="mp3-upload" class="neo-btn-sm">LOAD MP3</label>
+        <input type="file" id="mp3-upload" accept="audio/*" />
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* ================= SOUND ENGINE ================= */
+    let customAudioUrl = 'https://www.myinstants.com/media/sounds/faaah.mp3';
+    let tryRemoteAudio = true;
+
+    document.getElementById('mp3-upload').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (file) {
+        customAudioUrl = URL.createObjectURL(file);
+        tryRemoteAudio = true;
+        document.getElementById('sound-status').textContent = `🔊 ${file.name}`;
+        playFaaahSound();
+      }
+    });
+
+    function playSynthFaaah() {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      const ctx = new AudioCtx();
+      const now = ctx.currentTime;
+
+      const osc = ctx.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(160, now);
+      osc.frequency.exponentialRampToValueAtTime(110, now + 0.5);
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(750, now);
+      filter.Q.setValueAtTime(2.5, now);
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.01, now);
+      gain.gain.linearRampToValueAtTime(0.3, now + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.55);
+    }
+
+    function playFaaahSound() {
+      if (tryRemoteAudio && customAudioUrl) {
+        const audio = new Audio(customAudioUrl);
+        audio.play().catch(() => {
+          tryRemoteAudio = false;
+          playSynthFaaah();
+        });
+      } else {
+        playSynthFaaah();
+      }
+    }
+
+    /* ================= UI & TABS ================= */
+    function toggleTheme() {
+      playFaaahSound();
+      document.body.classList.toggle('dark');
+    }
+
+    function switchTab(tabName, btn) {
+      playFaaahSound();
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById(`panel-${tabName}`).classList.add('active');
+      if (tabName === 'graph') plotGraph();
+    }
+
+    /* ================= SCIENTIFIC CALCULATOR ================= */
+    let sciExpr = '';
+    let lastAns = 0;
+    let isDegree = false;
+
+    function toggleAngleMode() {
+      playFaaahSound();
+      isDegree = !isDegree;
+      const label = isDegree ? 'DEG' : 'RAD';
+      document.getElementById('angle-btn').textContent = label;
+      document.getElementById('mode-indicator').textContent = `MODE: ${label}`;
+    }
+
+    function insertToken(token) {
+      playFaaahSound();
+      sciExpr += token;
+      document.getElementById('sci-expr').textContent = sciExpr;
+    }
+
+    function clearSci() {
+      playFaaahSound();
+      sciExpr = '';
+      document.getElementById('sci-expr').textContent = '';
+      document.getElementById('sci-res').textContent = '0';
+    }
+
+    function backspaceSci() {
+      playFaaahSound();
+      sciExpr = sciExpr.slice(0, -1);
+      document.getElementById('sci-expr').textContent = sciExpr;
+    }
+
+    function factorial(n) {
+      if (n < 0 || !Number.isInteger(n)) return NaN;
+      if (n === 0 || n === 1) return 1;
+      let res = 1;
+      for (let i = 2; i <= n; i++) res *= i;
+      return res;
+    }
+
+    function parseMathExpression(expr, xVal = null) {
+      let clean = expr
+        .replace(/ANS/g, `(${lastAns})`)
+        .replace(/pi/g, 'Math.PI')
+        .replace(/\be\b/g, 'Math.E')
+        .replace(/\^/g, '**')
+        .replace(/sqrt\(/g, 'Math.sqrt(')
+        .replace(/log\(/g, 'Math.log10(')
+        .replace(/ln\(/g, 'Math.log(')
+        .replace(/(\d+)!/g, 'factorial($1)');
+
+      const trigFactor = isDegree ? '(Math.PI/180)*' : '';
+      clean = clean
+        .replace(/sin\(/g, `Math.sin(${trigFactor}`)
+        .replace(/cos\(/g, `Math.cos(${trigFactor}`)
+        .replace(/tan\(/g, `Math.tan(${trigFactor}`);
+
+      if (xVal !== null) {
+        clean = clean.replace(/\bx\b/g, `(${xVal})`);
+      }
+      return Function('"use strict"; return (' + clean + ')')();
+    }
+
+    function evaluateSci() {
+      playFaaahSound();
+      if (!sciExpr) return;
+      try {
+        const val = parseMathExpression(sciExpr);
+        if (isNaN(val) || !isFinite(val)) throw new Error('Math Error');
+        lastAns = Math.round(val * 1e10) / 1e10;
+        document.getElementById('sci-res').textContent = lastAns;
+        document.getElementById('ans-indicator').textContent = `ANS: ${lastAns}`;
+      } catch (err) {
+        document.getElementById('sci-res').textContent = 'SYNTAX ERR';
+      }
+    }
+
+    /* ================= GST CALCULATOR ================= */
+    let currentSlab = 18;
+    let taxMode = 'excl';
+    let supplyType = 'intra';
+
+    function selectSlab(rate, btn) {
+      playFaaahSound();
+      currentSlab = rate;
+      document.getElementById('custom-slab').value = '';
+      document.querySelectorAll('.slab-grid .slab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      calculateGST();
+    }
+
+    function setCustomSlab(val) {
+      const parsed = parseFloat(val);
+      if (!isNaN(parsed) && parsed >= 0) {
+        currentSlab = parsed;
+        document.querySelectorAll('.slab-grid .slab-btn').forEach(b => b.classList.remove('active'));
+        calculateGST();
+      }
+    }
+
+    function setTaxMode(mode) {
+      playFaaahSound();
+      taxMode = mode;
+      document.getElementById('btn-excl').classList.toggle('active', mode === 'excl');
+      document.getElementById('btn-incl').classList.toggle('active', mode === 'incl');
+      calculateGST();
+    }
+
+    function setSupplyType(type) {
+      playFaaahSound();
+      supplyType = type;
+      document.getElementById('btn-intra').classList.toggle('active', type === 'intra');
+      document.getElementById('btn-inter').classList.toggle('active', type === 'inter');
+      calculateGST();
+    }
+
+    function calculateGST() {
+      const amount = parseFloat(document.getElementById('gst-amount').value) || 0;
+      let base = 0, tax = 0, total = 0;
+
+      if (taxMode === 'excl') {
+        base = amount;
+        tax = base * (currentSlab / 100);
+        total = base + tax;
+      } else {
+        total = amount;
+        base = total / (1 + currentSlab / 100);
+        tax = total - base;
+      }
+
+      const fmt = (n) => '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+      document.getElementById('out-base').textContent = fmt(base);
+      document.getElementById('out-tax').textContent = fmt(tax);
+      document.getElementById('out-total').textContent = fmt(total);
+
+      if (supplyType === 'intra') {
+        document.getElementById('row-cgst').style.display = 'flex';
+        document.getElementById('row-sgst').style.display = 'flex';
+        document.getElementById('row-igst').style.display = 'none';
+        const halfRate = (currentSlab / 2).toFixed(2).replace(/\.00$/, '');
+        document.querySelector('#row-cgst span:first-child').textContent = `CGST (${halfRate}%):`;
+        document.querySelector('#row-sgst span:first-child').textContent = `SGST (${halfRate}%):`;
+        document.getElementById('out-cgst').textContent = fmt(tax / 2);
+        document.getElementById('out-sgst').textContent = fmt(tax / 2);
+      } else {
+        document.getElementById('row-cgst').style.display = 'none';
+        document.getElementById('row-sgst').style.display = 'none';
+        document.getElementById('row-igst').style.display = 'flex';
+        document.querySelector('#row-igst span:first-child').textContent = `IGST (${currentSlab}%):`;
+        document.getElementById('out-igst').textContent = fmt(tax);
+      }
+    }
+
+    /* ================= FUNCTION GRAPHER ================= */
+    let xRange = 10;
+
+    function zoomGraph(factor) {
+      playFaaahSound();
+      xRange *= factor;
+      plotGraph(false);
+    }
+
+    function resetGraph() {
+      playFaaahSound();
+      xRange = 10;
+      plotGraph(false);
+    }
+
+    function plotGraph(sound = true) {
+      if (sound) playFaaahSound();
+      const canvas = document.getElementById('graph-canvas');
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+      const fnStr = document.getElementById('graph-fn').value;
+
+      ctx.clearRect(0, 0, w, h);
+
+      // Grid lines
+      ctx.strokeStyle = '#e0e0e0';
+      ctx.lineWidth = 1;
+      const stepPx = w / 10;
+      for (let i = 0; i <= w; i += stepPx) {
+        ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, h); ctx.stroke();
+      }
+      for (let j = 0; j <= h; j += stepPx) {
+        ctx.beginPath(); ctx.moveTo(0, j); ctx.lineTo(w, j); ctx.stroke();
+      }
+
+      // X and Y Axes
+      ctx.strokeStyle = '#111111';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2);
+      ctx.moveTo(w / 2, 0); ctx.lineTo(w / 2, h);
+      ctx.stroke();
+
+      // Plot curve
+      ctx.strokeStyle = '#ff006e';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+
+      const yRange = xRange * (h / w);
+      let firstPoint = true;
+
+      for (let px = 0; px <= w; px++) {
+        const x = ((px / w) * 2 - 1) * xRange;
+        try {
+          const y = parseMathExpression(fnStr, x);
+          if (isNaN(y) || !isFinite(y)) {
+            firstPoint = true;
+            continue;
+          }
+          const py = h / 2 - (y / yRange) * (h / 2);
+          if (firstPoint) {
+            ctx.moveTo(px, py);
+            firstPoint = false;
+          } else {
+            ctx.lineTo(px, py);
+          }
+        } catch (e) {
+          firstPoint = true;
+        }
+      }
+      ctx.stroke();
+    }
+
+    // Initialize GST output on load
+    calculateGST();
+  </script>
+</body>
+</html>
