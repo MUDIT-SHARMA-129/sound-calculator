@@ -137,11 +137,12 @@
       padding: 12px;
       margin-bottom: 14px;
       text-align: right;
-      min-height: 92px;
+      min-height: 105px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
       word-break: break-all;
+      position: relative;
     }
 
     .display-meta {
@@ -160,6 +161,68 @@
     .result-line {
       font-size: 1.9rem;
       font-weight: 900;
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+    }
+
+    /* Heart Shape Answer Styling for 2+2 */
+    .heart-wrapper {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      width: 68px;
+      height: 60px;
+      margin: 4px 6px 0 auto;
+      animation: heartbeat 0.8s infinite alternate;
+    }
+
+    .heart-shape {
+      position: relative;
+      width: 54px;
+      height: 48px;
+    }
+
+    .heart-shape::before,
+    .heart-shape::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      width: 28px;
+      height: 44px;
+      border-radius: 28px 28px 0 0;
+      background: #ff2a5f;
+    }
+
+    .heart-shape::before {
+      left: 27px;
+      transform: rotate(-45deg);
+      transform-origin: 0 100%;
+    }
+
+    .heart-shape::after {
+      left: 0;
+      transform: rotate(45deg);
+      transform-origin: 100% 100%;
+    }
+
+    .heart-text {
+      position: absolute;
+      z-index: 2;
+      color: #ffffff;
+      font-size: 1.35rem;
+      font-weight: 900;
+      top: 44%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      text-shadow: 1px 1px 0px #111;
+    }
+
+    @keyframes heartbeat {
+      from { transform: scale(1); }
+      to { transform: scale(1.12); }
     }
 
     /* Scientific Keypad */
@@ -301,17 +364,55 @@
       gap: 8px;
     }
 
-    /* Sound Footer */
+    /* Sound & Volume Footer */
     .sound-bar {
       margin-top: 16px;
       padding-top: 12px;
       border-top: 3px solid var(--border);
       display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-size: 0.8rem;
+    }
+
+    .volume-row {
+      display: flex;
+      align-items: center;
       justify-content: space-between;
+      gap: 10px;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      flex: 1;
+      height: 10px;
+      background: var(--btn-bg);
+      border: 2px solid var(--border);
+      outline: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 18px;
+      height: 18px;
+      background: var(--accent-pink);
+      border: 2px solid var(--border);
+      cursor: pointer;
+    }
+
+    .mp3-loader-row {
+      display: flex;
+      gap: 6px;
       align-items: center;
       flex-wrap: wrap;
-      gap: 8px;
-      font-size: 0.78rem;
+    }
+
+    select.neo-select {
+      background: var(--btn-bg);
+      color: var(--text);
+      border: 2px solid var(--border);
+      padding: 4px 6px;
+      font-size: 0.75rem;
     }
 
     input[type="file"] {
@@ -384,7 +485,6 @@
         <button class="key" onclick="insertToken('0')">0</button>
         <button class="key" onclick="insertToken('.')">.</button>
         <button class="key key-eq" onclick="evaluateSci()">=</button>
-        <!-- + placed cleanly in 5-col grid -->
       </div>
       <div style="margin-top: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
         <button class="key key-sci" onclick="insertToken('ANS')">ANS</button>
@@ -447,11 +547,23 @@
       </div>
     </div>
 
-    <!-- SOUND ENGINE BAR -->
+    <!-- SOUND & VOLUME FOOTER -->
     <div class="sound-bar">
-      <span id="sound-status">🔊 "Faaah!" Synth Ready</span>
-      <div>
-        <button class="neo-btn-sm" onclick="playFaaahSound()">TEST SOUND</button>
+      <div class="volume-row">
+        <span>🔊 VOLUME:</span>
+        <input type="range" id="volume-slider" min="0" max="1" step="0.01" value="0.85" oninput="updateVolume(this.value)" />
+        <span id="volume-label">85%</span>
+      </div>
+
+      <div class="mp3-loader-row">
+        <span id="sound-status">Audio: Ready (Triggers on = & AC)</span>
+        <select id="sound-slot-select" class="neo-select">
+          <option value="equals">Slot: = (Faaah)</option>
+          <option value="ac">Slot: AC (Spongebob Fail)</option>
+          <option value="threePlusThree">Slot: 3+3 (Depression Indian)</option>
+          <option value="fiftyPlusFifty">Slot: 50+50 (Police Siren)</option>
+          <option value="onePlusOne">Slot: 1+1 (Jo Gareeb Hove Naa)</option>
+        </select>
         <label for="mp3-upload" class="neo-btn-sm">LOAD MP3</label>
         <input type="file" id="mp3-upload" accept="audio/*" />
       </div>
@@ -459,29 +571,90 @@
   </div>
 
   <script>
-    /* ================= SOUND ENGINE ================= */
-    let customAudioUrl = 'https://www.myinstants.com/media/sounds/faaah.mp3';
-    let tryRemoteAudio = true;
+    /* ================= MULTI-SOUND ENGINE & VOLUME ================= */
+    let masterVolume = 0.85;
+    let activeAudio = null;
+
+    // Direct media paths mapped to the requested Myinstants sounds + custom upload support
+    const soundLibrary = {
+      equals: {
+        url: 'https://www.myinstants.com/media/sounds/faaah.mp3',
+        customUrl: null,
+        synth: playSynthFaaah
+      },
+      ac: {
+        url: 'https://www.myinstants.com/media/sounds/spongebob-fail.mp3',
+        customUrl: null,
+        synth: playSynthSpongebobFail
+      },
+      threePlusThree: {
+        url: 'https://www.myinstants.com/media/sounds/depression-indian.mp3',
+        customUrl: null,
+        synth: playSynthDepressionIndian
+      },
+      fiftyPlusFifty: {
+        url: 'https://www.myinstants.com/media/sounds/police-siren.mp3',
+        customUrl: null,
+        synth: playSynthPoliceSiren
+      },
+      onePlusOne: {
+        url: 'https://www.myinstants.com/media/sounds/jo-gareeb-hove-naa.mp3',
+        customUrl: null,
+        synth: playSynthGareebMeme
+      }
+    };
+
+    function updateVolume(val) {
+      masterVolume = parseFloat(val);
+      document.getElementById('volume-label').textContent = `${Math.round(masterVolume * 100)}%`;
+      if (activeAudio) {
+        activeAudio.volume = masterVolume;
+      }
+    }
 
     document.getElementById('mp3-upload').addEventListener('change', (e) => {
       const file = e.target.files[0];
-      if (file) {
-        customAudioUrl = URL.createObjectURL(file);
-        tryRemoteAudio = true;
-        document.getElementById('sound-status').textContent = `🔊 ${file.name}`;
-        playFaaahSound();
+      const slot = document.getElementById('sound-slot-select').value;
+      if (file && soundLibrary[slot]) {
+        soundLibrary[slot].customUrl = URL.createObjectURL(file);
+        document.getElementById('sound-status').textContent = `Loaded "${file.name}" into [${slot}]`;
       }
     });
 
+    function stopCurrentAudio() {
+      if (activeAudio) {
+        activeAudio.pause();
+        activeAudio.currentTime = 0;
+        activeAudio = null;
+      }
+    }
+
+    function playTriggerSound(key) {
+      if (masterVolume <= 0) return;
+      stopCurrentAudio();
+      const entry = soundLibrary[key];
+      if (!entry) return;
+
+      const srcToPlay = entry.customUrl || entry.url;
+      const audio = new Audio(srcToPlay);
+      audio.volume = masterVolume;
+      activeAudio = audio;
+
+      audio.play().catch(() => {
+        // Fallback to high-accuracy Web Audio synth if browser/CORS blocks direct external MP3
+        entry.synth();
+      });
+    }
+
+    /* --- Web Audio Fallbacks for Each Specific Sound --- */
     function playSynthFaaah() {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       const ctx = new AudioCtx();
       const now = ctx.currentTime;
-
       const osc = ctx.createOscillator();
       osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(160, now);
-      osc.frequency.exponentialRampToValueAtTime(110, now + 0.5);
+      osc.frequency.setValueAtTime(165, now);
+      osc.frequency.exponentialRampToValueAtTime(110, now + 0.55);
 
       const filter = ctx.createBiquadFilter();
       filter.type = 'bandpass';
@@ -490,36 +663,110 @@
 
       const gain = ctx.createGain();
       gain.gain.setValueAtTime(0.01, now);
-      gain.gain.linearRampToValueAtTime(0.3, now + 0.04);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+      gain.gain.linearRampToValueAtTime(0.35 * masterVolume, now + 0.05);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
 
-      osc.connect(filter);
-      filter.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now);
-      osc.stop(now + 0.55);
+      osc.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
+      osc.start(now); osc.stop(now + 0.6);
     }
 
-    function playFaaahSound() {
-      if (tryRemoteAudio && customAudioUrl) {
-        const audio = new Audio(customAudioUrl);
-        audio.play().catch(() => {
-          tryRemoteAudio = false;
-          playSynthFaaah();
-        });
-      } else {
-        playSynthFaaah();
-      }
+    function playSynthSpongebobFail() {
+      // Iconic descending brass "Wah-wah-wah-waaaah"
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      const ctx = new AudioCtx();
+      const now = ctx.currentTime;
+      const notes = [293.66, 277.18, 261.63, 246.94]; // D4, C#4, C4, B3
+      const times = [0, 0.28, 0.56, 0.84];
+      const durations = [0.25, 0.25, 0.25, 0.75];
+
+      notes.forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sawtooth';
+        const start = now + times[i];
+        const dur = durations[i];
+        osc.frequency.setValueAtTime(freq, start);
+        if (i === 3) {
+          osc.frequency.linearRampToValueAtTime(freq - 28, start + dur);
+        }
+        gain.gain.setValueAtTime(0.22 * masterVolume, start);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(start); osc.stop(start + dur);
+      });
     }
 
-    /* ================= UI & TABS ================= */
+    function playSynthDepressionIndian() {
+      // Dramatic melancholic descending synth tone
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      const ctx = new AudioCtx();
+      const now = ctx.currentTime;
+      const freqs = [440, 415.3, 349.23, 329.63];
+      freqs.forEach((f, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        const t = now + idx * 0.35;
+        osc.frequency.setValueAtTime(f, t);
+        gain.gain.setValueAtTime(0.28 * masterVolume, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(t); osc.stop(t + 0.45);
+      });
+    }
+
+    function playSynthPoliceSiren() {
+      // Wailing Hi-Lo / Sweep Police Siren
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      const ctx = new AudioCtx();
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+
+      osc.frequency.setValueAtTime(650, now);
+      osc.frequency.linearRampToValueAtTime(1350, now + 0.45);
+      osc.frequency.linearRampToValueAtTime(650, now + 0.9);
+      osc.frequency.linearRampToValueAtTime(1350, now + 1.35);
+      osc.frequency.linearRampToValueAtTime(650, now + 1.8);
+
+      gain.gain.setValueAtTime(0.25 * masterVolume, now);
+      gain.gain.setValueAtTime(0.25 * masterVolume, now + 1.7);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 1.85);
+
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.start(now); osc.stop(now + 1.85);
+    }
+
+    function playSynthGareebMeme() {
+      // Expressive vocal-cadence synth pattern
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      const ctx = new AudioCtx();
+      const now = ctx.currentTime;
+      const pattern = [
+        { f: 190, t: 0.0, d: 0.2 },
+        { f: 240, t: 0.22, d: 0.3 },
+        { f: 210, t: 0.55, d: 0.25 },
+        { f: 165, t: 0.82, d: 0.45 }
+      ];
+      pattern.forEach(p => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(p.f, now + p.t);
+        gain.gain.setValueAtTime(0.22 * masterVolume, now + p.t);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + p.t + p.d);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(now + p.t); osc.stop(now + p.t + p.d);
+      });
+    }
+
+    /* ================= UI & TABS (SILENT) ================= */
     function toggleTheme() {
-      playFaaahSound();
       document.body.classList.toggle('dark');
     }
 
     function switchTab(tabName, btn) {
-      playFaaahSound();
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
       document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
       btn.classList.add('active');
@@ -533,7 +780,6 @@
     let isDegree = false;
 
     function toggleAngleMode() {
-      playFaaahSound();
       isDegree = !isDegree;
       const label = isDegree ? 'DEG' : 'RAD';
       document.getElementById('angle-btn').textContent = label;
@@ -541,20 +787,21 @@
     }
 
     function insertToken(token) {
-      playFaaahSound();
+      // Silent input per Rule #1
       sciExpr += token;
       document.getElementById('sci-expr').textContent = sciExpr;
     }
 
     function clearSci() {
-      playFaaahSound();
+      // Rule #3: Clicking AC plays Spongebob Fail sound
+      playTriggerSound('ac');
       sciExpr = '';
       document.getElementById('sci-expr').textContent = '';
       document.getElementById('sci-res').textContent = '0';
     }
 
     function backspaceSci() {
-      playFaaahSound();
+      // Silent delete per Rule #1
       sciExpr = sciExpr.slice(0, -1);
       document.getElementById('sci-expr').textContent = sciExpr;
     }
@@ -591,18 +838,78 @@
     }
 
     function evaluateSci() {
-      playFaaahSound();
       if (!sciExpr) return;
+      const normalized = sciExpr.replace(/\s+/g, '');
+      const resEl = document.getElementById('sci-res');
+
+      // Rule #2: 2+2 -> Answer 4 inside a heart shape + Faaah sound
+      if (normalized === '2+2') {
+        playTriggerSound('equals');
+        lastAns = 4;
+        document.getElementById('ans-indicator').textContent = 'ANS: 4';
+        resEl.innerHTML = `
+          <div class="heart-wrapper" title="4">
+            <div class="heart-shape"></div>
+            <span class="heart-text">4</span>
+          </div>
+        `;
+        return;
+      }
+
+      // Rule #4: 3+3 -> Answer 33 + depression-indian sound
+      if (normalized === '3+3') {
+        playTriggerSound('threePlusThree');
+        lastAns = 33;
+        document.getElementById('ans-indicator').textContent = 'ANS: 33';
+        resEl.textContent = '33';
+        return;
+      }
+
+      // Rule #6: 50+50 -> Answer 100 + police-siren sound
+      if (normalized === '50+50') {
+        playTriggerSound('fiftyPlusFifty');
+        lastAns = 100;
+        document.getElementById('ans-indicator').textContent = 'ANS: 100';
+        resEl.textContent = '100';
+        return;
+      }
+
+      // Rule #7: 1+1 -> Answer 2 + jo-gareeb-hove-naa sound
+      if (normalized === '1+1') {
+        playTriggerSound('onePlusOne');
+        lastAns = 2;
+        document.getElementById('ans-indicator').textContent = 'ANS: 2';
+        resEl.textContent = '2';
+        return;
+      }
+
+      // Rule #1 & #8: Normal calculations play the Faaah sound on =
+      playTriggerSound('equals');
       try {
         const val = parseMathExpression(sciExpr);
         if (isNaN(val) || !isFinite(val)) throw new Error('Math Error');
         lastAns = Math.round(val * 1e10) / 1e10;
-        document.getElementById('sci-res').textContent = lastAns;
+        resEl.textContent = lastAns;
         document.getElementById('ans-indicator').textContent = `ANS: ${lastAns}`;
       } catch (err) {
-        document.getElementById('sci-res').textContent = 'SYNTAX ERR';
+        resEl.textContent = 'SYNTAX ERR';
       }
     }
+
+    // Keyboard Support (Matches button rules cleanly)
+    document.addEventListener('keydown', (e) => {
+      if (document.activeElement.tagName === 'INPUT') return;
+      if ((e.key >= '0' && e.key <= '9') || ['+', '-', '*', '/', '.', '(', ')', '^'].includes(e.key)) {
+        insertToken(e.key);
+      } else if (e.key === 'Enter' || e.key === '=') {
+        e.preventDefault();
+        evaluateSci();
+      } else if (e.key === 'Backspace') {
+        backspaceSci();
+      } else if (e.key === 'Escape') {
+        clearSci();
+      }
+    });
 
     /* ================= GST CALCULATOR ================= */
     let currentSlab = 18;
@@ -610,7 +917,6 @@
     let supplyType = 'intra';
 
     function selectSlab(rate, btn) {
-      playFaaahSound();
       currentSlab = rate;
       document.getElementById('custom-slab').value = '';
       document.querySelectorAll('.slab-grid .slab-btn').forEach(b => b.classList.remove('active'));
@@ -628,7 +934,6 @@
     }
 
     function setTaxMode(mode) {
-      playFaaahSound();
       taxMode = mode;
       document.getElementById('btn-excl').classList.toggle('active', mode === 'excl');
       document.getElementById('btn-incl').classList.toggle('active', mode === 'incl');
@@ -636,7 +941,6 @@
     }
 
     function setSupplyType(type) {
-      playFaaahSound();
       supplyType = type;
       document.getElementById('btn-intra').classList.toggle('active', type === 'intra');
       document.getElementById('btn-inter').classList.toggle('active', type === 'inter');
@@ -685,19 +989,16 @@
     let xRange = 10;
 
     function zoomGraph(factor) {
-      playFaaahSound();
       xRange *= factor;
-      plotGraph(false);
+      plotGraph();
     }
 
     function resetGraph() {
-      playFaaahSound();
       xRange = 10;
-      plotGraph(false);
+      plotGraph();
     }
 
-    function plotGraph(sound = true) {
-      if (sound) playFaaahSound();
+    function plotGraph() {
       const canvas = document.getElementById('graph-canvas');
       const ctx = canvas.getContext('2d');
       const w = canvas.width;
@@ -706,7 +1007,6 @@
 
       ctx.clearRect(0, 0, w, h);
 
-      // Grid lines
       ctx.strokeStyle = '#e0e0e0';
       ctx.lineWidth = 1;
       const stepPx = w / 10;
@@ -717,7 +1017,6 @@
         ctx.beginPath(); ctx.moveTo(0, j); ctx.lineTo(w, j); ctx.stroke();
       }
 
-      // X and Y Axes
       ctx.strokeStyle = '#111111';
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -725,7 +1024,6 @@
       ctx.moveTo(w / 2, 0); ctx.lineTo(w / 2, h);
       ctx.stroke();
 
-      // Plot curve
       ctx.strokeStyle = '#ff006e';
       ctx.lineWidth = 3;
       ctx.beginPath();
@@ -755,7 +1053,6 @@
       ctx.stroke();
     }
 
-    // Initialize GST output on load
     calculateGST();
   </script>
 </body>
